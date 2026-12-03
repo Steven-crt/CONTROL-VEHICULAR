@@ -216,6 +216,25 @@ async function addColumn(conn, table, column, definition, after) {
       console.log('= mantenimientos.tipo_servicio ya existe');
     }
 
+    // La ruta /mantenimiento/historial/:id y el INSERT usan
+    // tipo_mantenimiento_id; en bases antiguas puede faltar. Se agrega si no existe.
+    await addColumn(conn, 'mantenimientos', 'tipo_mantenimiento_id', 'INT NULL', 'codigo');
+
+    // Columnas que las rutas /mantenimiento y el INSERT requieren y que las
+    // bases antiguas pueden no tener. Se agregan los que falten (idempotente).
+    await addColumn(conn, 'mantenimientos', 'kilometraje_programado', 'INT NULL', 'descripcion');
+    await addColumn(conn, 'mantenimientos', 'fecha_programada', 'DATE NULL', 'descripcion');
+    await addColumn(conn, 'mantenimientos', 'proveedor', 'VARCHAR(100) NULL', 'observaciones');
+    await addColumn(conn, 'mantenimientos', 'factura', 'VARCHAR(100) NULL', 'proveedor');
+    if (!(await columnExists(conn, 'mantenimientos', 'updated_at'))) {
+      await conn.query(
+        "ALTER TABLE mantenimientos ADD COLUMN updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP AFTER created_at"
+      );
+      console.log('+ mantenimientos.updated_at agregada');
+    } else {
+      console.log('= mantenimientos.updated_at ya existe');
+    }
+
     // ---- 5) Migrar datos desde tablas viejas ------------------------------
     if (await tableExists(conn, 'combustible')) {
       const [n] = await conn.query('SELECT COUNT(*) AS n FROM solicitudes_combustible');
