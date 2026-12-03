@@ -147,6 +147,8 @@ export default function VehiculoDetalle() {
       soat_empresa: vehiculo.soat_empresa || '',
       soat_fecha_inicio: vehiculo.soat_fecha_inicio ? String(vehiculo.soat_fecha_inicio).slice(0, 10) : '',
       soat_fecha_vencimiento: vehiculo.soat_fecha_vencimiento ? String(vehiculo.soat_fecha_vencimiento).slice(0, 10) : '',
+      revision_tecnica_numero: vehiculo.revision_tecnica_numero || '',
+      revision_tecnica_fecha_vencimiento: vehiculo.revision_tecnica_fecha_vencimiento ? String(vehiculo.revision_tecnica_fecha_vencimiento).slice(0, 10) : '',
     });
     setEditing(true);
   };
@@ -341,6 +343,26 @@ export default function VehiculoDetalle() {
             <div>
               <label className="text-cv-muted text-xs font-medium mb-1 block">Fecha Vencimiento *</label>
               <input type="date" className="input" required value={editForm.soat_fecha_vencimiento} onChange={e => setEditForm({...editForm, soat_fecha_vencimiento: e.target.value})} />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Sección Revisión Técnica (edición) */}
+      {editing && (
+        <div className="card">
+          <div className="flex items-center gap-2 mb-4">
+            <ShieldCheck className="w-5 h-5 text-cv-accent" />
+            <h4 className="text-cv-text font-semibold">Revisión Técnica</h4>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+            <div>
+              <label className="text-cv-muted text-xs font-medium mb-1 block">Número de Revisión Técnica</label>
+              <input className="input" value={editForm.revision_tecnica_numero} onChange={e => setEditForm({...editForm, revision_tecnica_numero: e.target.value})} placeholder="Ej: RTM-2024-001234" />
+            </div>
+            <div>
+              <label className="text-cv-muted text-xs font-medium mb-1 block">Fecha Vencimiento</label>
+              <input type="date" className="input" value={editForm.revision_tecnica_fecha_vencimiento} onChange={e => setEditForm({...editForm, revision_tecnica_fecha_vencimiento: e.target.value})} />
             </div>
           </div>
         </div>

@@ -14,8 +14,6 @@ const CLAVES_PERMITIDAS = new Set([
   'total_vehiculos', 'formato_placa', 'tipos_vehiculo',
   // Mantenimiento
   'intervalo_mant_km', 'intervalo_mant_dias', 'alerta_combustible',
-  // Umbrales de las alertas de gasto de combustible
-  'alerta_bajo_rendimiento', 'alerta_sin_carga', 'alerta_gasto_elevado', 'alerta_gasto_mensual',
   // Seguridad / GPS
   'monitoreo_gps', 'alertas_vencimiento',
   // Negocio

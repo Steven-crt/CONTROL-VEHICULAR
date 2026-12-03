@@ -6,7 +6,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { Search, Car, MapPin, Fuel, Calendar, Gauge, Filter, ChevronDown, ChevronUp, AlertCircle, CalendarDays, Plus, X, Save, ShieldCheck } from 'lucide-react';
 import toast from '../components/toastStore';
 
-const EMPTY_VEHICULO = { placa: '', tipo: 'camioneta', color: '', marca: '', modelo: '', anio: '', soat_numero: '', soat_empresa: '', soat_fecha_inicio: '', soat_fecha_vencimiento: '' };
+const EMPTY_VEHICULO = { placa: '', tipo: 'camioneta', color: '', marca: '', modelo: '', anio: '', soat_numero: '', soat_empresa: '', soat_fecha_inicio: '', soat_fecha_vencimiento: '', revision_tecnica_numero: '', revision_tecnica_fecha_vencimiento: '' };
 
 const SOAT_STYLES = {
   vigente: 'text-emerald-400 bg-emerald-900/20 border-emerald-700/50',
@@ -358,6 +358,14 @@ export default function Vehiculos() {
                 <div><label className="block text-cv-muted text-sm mb-1">Aseguradora *</label><input className="input" required value={vehForm.soat_empresa} onChange={e => setVehForm({ ...vehForm, soat_empresa: e.target.value })} placeholder="Ej: Mapfre" /></div>
                 <div><label className="block text-cv-muted text-sm mb-1">Fecha Inicio</label><input type="date" className="input" value={vehForm.soat_fecha_inicio} onChange={e => setVehForm({ ...vehForm, soat_fecha_inicio: e.target.value })} /></div>
                 <div><label className="block text-cv-muted text-sm mb-1">Fecha Vencimiento *</label><input type="date" className="input" required value={vehForm.soat_fecha_vencimiento} onChange={e => setVehForm({ ...vehForm, soat_fecha_vencimiento: e.target.value })} /></div>
+              </div>
+              <div className="flex items-center gap-2 pt-2">
+                <ShieldCheck className="w-4 h-4 text-cv-accent" />
+                <h4 className="text-cv-text font-semibold text-sm">Revisión Técnica</h4>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div><label className="block text-cv-muted text-sm mb-1">Número de Revisión Técnica</label><input className="input" value={vehForm.revision_tecnica_numero} onChange={e => setVehForm({ ...vehForm, revision_tecnica_numero: e.target.value })} placeholder="Ej: RTM-2024-001234" /></div>
+                <div><label className="block text-cv-muted text-sm mb-1">Fecha Vencimiento</label><input type="date" className="input" value={vehForm.revision_tecnica_fecha_vencimiento} onChange={e => setVehForm({ ...vehForm, revision_tecnica_fecha_vencimiento: e.target.value })} /></div>
               </div>
               <div className="flex gap-3 pt-2">
                 <button type="button" onClick={() => setShowModal(false)} className="btn-secondary flex-1 justify-center">Cancelar</button>

@@ -185,7 +185,6 @@ app.use('/api/mantenimiento', require('./routes/mantenimiento'));
 app.use('/api/movimiento', require('./routes/movimiento'));
 app.use('/api/notificaciones', require('./routes/notificaciones'));
 app.use('/api/anomalias', require('./routes/anomalias'));
-app.use('/api/alertas', require('./routes/alertas'));
 app.use('/api/realtime', require('./routes/realtime'));
 
 

@@ -157,6 +157,8 @@ async function addColumn(conn, table, column, definition, after) {
     await addColumn(conn, 'vehiculos', 'soat_empresa', 'VARCHAR(100) NULL', 'soat_numero');
     await addColumn(conn, 'vehiculos', 'soat_fecha_inicio', 'DATE NULL', 'soat_empresa');
     await addColumn(conn, 'vehiculos', 'soat_fecha_vencimiento', 'DATE NULL', 'soat_fecha_inicio');
+    await addColumn(conn, 'vehiculos', 'revision_tecnica_numero', 'VARCHAR(50) NULL', 'soat_fecha_vencimiento');
+    await addColumn(conn, 'vehiculos', 'revision_tecnica_fecha_vencimiento', 'DATE NULL', 'revision_tecnica_numero');
 
     // Backfill anio -> ano
     if (await columnExists(conn, 'vehiculos', 'anio')) {

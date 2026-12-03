@@ -5,8 +5,7 @@ const auth = require('../middleware/auth');
 const { internalError } = require('../utils/httpErrors');
 const { str, num, intId, date, body } = require('../utils/validate');
 const { EVENTOS, logEvento } = require('../utils/audit');
-const { registrarAlertaSiRiesgo } = require('../utils/alertasCombustible');
-const { EVENTOS: RT, emitirCambio, emitirCambioRol } = require('../realtime');
+const { EVENTOS: RT, emitirCambio } = require('../realtime');
 
 const LIMIT_MAX = 200;
 
@@ -257,10 +256,6 @@ router.post('/', auth(), async (req, res) => {
     if (!esPendiente) {
       await actualizarKmVehiculo(vehiculo_id, km_actual);
       emitirCambio(RT.COMBUSTIBLE, { accion: 'nuevo', id: result.insertId, vehiculo_id });
-      try {
-        await registrarAlertaSiRiesgo(vehiculo_id);
-        emitirCambioRol(RT.ALERTA, 'admin', { accion: 'evaluado', vehiculo_id });
-      } catch (e) { console.error('[alertas] no se pudo evaluar alertas:', e.message); }
       res.status(201).json({ id: result.insertId, message: 'Carga de combustible registrada', estado: 'Surtida' });
     } else {
       emitirCambio(RT.COMBUSTIBLE, { accion: 'nuevo', id: result.insertId, vehiculo_id });
@@ -355,12 +350,6 @@ router.put('/:id', auth(), async (req, res) => {
 
     logEvento(EVENTOS.ACCION_ADMIN, req, `editó carga combustible id=${id} por usuario id=${req.user.id}`);
     emitirCambio(RT.COMBUSTIBLE, { accion: 'editado', id, vehiculo_id: carga.vehiculo_id });
-    // Los cambios de costo re-evalúan las alertas de gasto del vehículo.
-    try {
-      await registrarAlertaSiRiesgo(carga.vehiculo_id);
-      emitirCambioRol(RT.ALERTA, 'admin', { accion: 'evaluado', vehiculo_id: carga.vehiculo_id });
-    } catch (e) { console.error('[alertas] no se pudo evaluar alertas:', e.message); }
-
     res.json({ id, message: 'Carga de combustible actualizada', estado: carga.estado });
   } catch (err) {
     internalError(res, err, 'combustible');
@@ -403,11 +392,6 @@ router.put('/:id/atender', auth(['admin']), async (req, res) => {
     await actualizarKmVehiculo(sol.vehiculo_id, sol.kilometraje_actual);
     logEvento(EVENTOS.ACCION_ADMIN, req, `aprobó solicitud combustible id=${id}`);
     emitirCambio(RT.COMBUSTIBLE, { accion: 'atendida', id, vehiculo_id: sol.vehiculo_id });
-    // Al surtirse, la carga ya tiene costo real: se evalúan las alertas de gasto.
-    try {
-      await registrarAlertaSiRiesgo(sol.vehiculo_id);
-      emitirCambioRol(RT.ALERTA, 'admin', { accion: 'evaluado', vehiculo_id: sol.vehiculo_id });
-    } catch (e) { console.error('[alertas] no se pudo evaluar alertas:', e.message); }
     res.json({ message: 'Solicitud surtida', estado: 'Surtida' });
   } catch (err) {
     internalError(res, err, 'combustible');

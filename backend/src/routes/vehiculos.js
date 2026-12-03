@@ -125,18 +125,20 @@ router.post('/', auth(['admin']), async (req, res) => {
     soat_numero: [str, { max: 50, label: 'número de SOAT' }],
     soat_empresa: [str, { max: 100, label: 'aseguradora' }],
     soat_fecha_inicio: [date, { label: 'fecha de inicio SOAT' }],
-    soat_fecha_vencimiento: [date, { label: 'fecha de vencimiento SOAT' }]
+    soat_fecha_vencimiento: [date, { label: 'fecha de vencimiento SOAT' }],
+    revision_tecnica_numero: [str, { max: 50, label: 'número de revisión técnica' }],
+    revision_tecnica_fecha_vencimiento: [date, { label: 'fecha de vencimiento revisión técnica' }]
   }, req.body);
   if (!validado.ok) return res.status(400).json({ error: validado.error });
-  const { placa, tipo, color, marca, modelo, anio, soat_numero, soat_empresa, soat_fecha_inicio, soat_fecha_vencimiento } = validado.values;
+  const { placa, tipo, color, marca, modelo, anio, soat_numero, soat_empresa, soat_fecha_inicio, soat_fecha_vencimiento, revision_tecnica_numero, revision_tecnica_fecha_vencimiento } = validado.values;
 
   if (!soat_numero || !soat_empresa || !soat_fecha_vencimiento)
     return res.status(400).json({ error: 'Los datos del SOAT (número, aseguradora y fecha de vencimiento) son obligatorios' });
   try {
     const tipoId = await tipoVehiculoId(tipo);
     const [result] = await db.query(
-      `INSERT INTO vehiculos (placa, tipo_vehiculo_id, color, marca, modelo, ano, soat_numero, soat_empresa, soat_fecha_inicio, soat_fecha_vencimiento)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO vehiculos (placa, tipo_vehiculo_id, color, marca, modelo, ano, soat_numero, soat_empresa, soat_fecha_inicio, soat_fecha_vencimiento, revision_tecnica_numero, revision_tecnica_fecha_vencimiento)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         placa.trim().toUpperCase(),
         tipoId,
@@ -147,7 +149,9 @@ router.post('/', auth(['admin']), async (req, res) => {
         soat_numero || null,
         soat_empresa || null,
         soat_fecha_inicio,
-        soat_fecha_vencimiento
+        soat_fecha_vencimiento,
+        revision_tecnica_numero || null,
+        revision_tecnica_fecha_vencimiento || null
       ]
     );
     emitirCambio(RT.VEHICULO, { accion: 'nuevo', id: result.insertId, vehiculo_id: result.insertId });
@@ -316,10 +320,12 @@ router.put('/:id', auth(['admin']), async (req, res) => {
     soat_numero: [str, { max: 50, label: 'número de SOAT' }],
     soat_empresa: [str, { max: 100, label: 'aseguradora' }],
     soat_fecha_inicio: [date, { label: 'fecha de inicio SOAT' }],
-    soat_fecha_vencimiento: [date, { label: 'fecha de vencimiento SOAT' }]
+    soat_fecha_vencimiento: [date, { label: 'fecha de vencimiento SOAT' }],
+    revision_tecnica_numero: [str, { max: 50, label: 'número de revisión técnica' }],
+    revision_tecnica_fecha_vencimiento: [date, { label: 'fecha de vencimiento revisión técnica' }]
   }, req.body);
   if (!validado.ok) return res.status(400).json({ error: validado.error });
-  const { placa, tipo, color, marca, modelo, anio, soat_numero, soat_empresa, soat_fecha_inicio, soat_fecha_vencimiento } = validado.values;
+  const { placa, tipo, color, marca, modelo, anio, soat_numero, soat_empresa, soat_fecha_inicio, soat_fecha_vencimiento, revision_tecnica_numero, revision_tecnica_fecha_vencimiento } = validado.values;
   try {
     const [existing] = await db.query(
       `SELECT v.*, LOWER(COALESCE(tv.nombre, 'Camioneta')) AS tipo
@@ -342,7 +348,8 @@ router.put('/:id', auth(['admin']), async (req, res) => {
 
     await db.query(
       `UPDATE vehiculos SET placa = ?, tipo_vehiculo_id = ?, color = ?, marca = ?, modelo = ?, ano = ?,
-        soat_numero = ?, soat_empresa = ?, soat_fecha_inicio = ?, soat_fecha_vencimiento = ?
+        soat_numero = ?, soat_empresa = ?, soat_fecha_inicio = ?, soat_fecha_vencimiento = ?,
+        revision_tecnica_numero = ?, revision_tecnica_fecha_vencimiento = ?
       WHERE id = ?`,
       [
         placa ? placa.trim().toUpperCase() : existing[0].placa,
@@ -355,6 +362,8 @@ router.put('/:id', auth(['admin']), async (req, res) => {
         nuevoSoatEmpresa,
         soat_fecha_inicio !== undefined ? soat_fecha_inicio : existing[0].soat_fecha_inicio,
         nuevoSoatVenc,
+        req.body?.revision_tecnica_numero !== undefined ? (revision_tecnica_numero || null) : existing[0].revision_tecnica_numero,
+        req.body?.revision_tecnica_fecha_vencimiento !== undefined ? (revision_tecnica_fecha_vencimiento || null) : existing[0].revision_tecnica_fecha_vencimiento,
         id
       ]
     );
