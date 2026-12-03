@@ -192,6 +192,16 @@ async function addColumn(conn, table, column, definition, after) {
       console.log('= solicitudes_combustible.tipo_combustible ya existe');
     }
 
+    // Conductor y grifo: campos de la carga directa (sin aprobación)
+    await addColumn(conn, 'solicitudes_combustible', 'conductor', 'VARCHAR(100) NULL', 'observaciones');
+    await addColumn(conn, 'solicitudes_combustible', 'grifo', 'VARCHAR(100) NULL', 'conductor');
+
+    // La aprobación de combustible se eliminó: las solicitudes viejas pasan a Surtida
+    const [pend] = await conn.query(
+      "UPDATE solicitudes_combustible SET estado = 'Surtida', fecha_atencion = COALESCE(fecha_atencion, fecha_solicitud), galones_surtidos = COALESCE(galones_surtidos, galones_solicitados) WHERE estado = 'Pendiente'"
+    );
+    if (pend.affectedRows > 0) console.log(`+ ${pend.affectedRows} cargas pendientes normalizadas a Surtida`);
+
     if (!(await columnExists(conn, 'mantenimientos', 'tipo_servicio'))) {
       await conn.query(
         "ALTER TABLE mantenimientos ADD COLUMN tipo_servicio ENUM('Preventivo','Correctivo') NOT NULL DEFAULT 'Preventivo' AFTER descripcion"
@@ -322,6 +332,33 @@ async function addColumn(conn, table, column, definition, after) {
       console.log('+ audit_log creada');
     } else {
       console.log('= audit_log ya existe');
+    }
+
+    // bitacora: registro de viajes por vehículo (reemplaza solicitudes de combustible)
+    if (!(await tableExists(conn, 'bitacora'))) {
+      await conn.query(`
+        CREATE TABLE bitacora (
+          id INT AUTO_INCREMENT PRIMARY KEY,
+          vehiculo_id INT NOT NULL,
+          usuario_id INT NULL,
+          fecha DATE NOT NULL,
+          conductor VARCHAR(100) NULL,
+          hora_partida TIME NULL,
+          km_salida DECIMAL(10,2) NULL,
+          hora_llegada TIME NULL,
+          km_llegada DECIMAL(10,2) NULL,
+          destino VARCHAR(255) NULL,
+          observacion TEXT NULL,
+          created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+          updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+          INDEX idx_bt_vehiculo (vehiculo_id),
+          INDEX idx_bt_fecha (fecha),
+          CONSTRAINT fk_bt_vehiculo FOREIGN KEY (vehiculo_id) REFERENCES vehiculos(id) ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+      `);
+      console.log('+ bitacora creada');
+    } else {
+      console.log('= bitacora ya existe');
     }
 
     // ---- 8) Semillas de configuración --------------------------------------

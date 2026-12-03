@@ -117,17 +117,14 @@ router.get('/', auth(), async (req, res) => {
 
 
     if (req.user?.rol === 'admin') {
-      const [pendientes] = await db.query(`
-        SELECT
-          (SELECT COUNT(*) FROM solicitudes_combustible WHERE estado = 'Pendiente') as comb,
-          (SELECT COUNT(*) FROM mantenimientos WHERE estado = 'Pendiente') as mant
-      `);
-      const { comb, mant } = pendientes[0];
-      const totalPend = Number(comb) + Number(mant);
-      if (totalPend > 0) {
-        push(`pend:${MES}`, 'warning', 'dollar', 'Solicitudes por atender',
-          `${comb} carga${comb !== 1 ? 's' : ''} de combustible y ${mant} mantenimiento${mant !== 1 ? 's' : ''} esperan aprobación`,
-          '/historia');
+      const [pendientes] = await db.query(
+        "SELECT COUNT(*) as mant FROM mantenimientos WHERE estado = 'Pendiente'"
+      );
+      const mant = Number(pendientes[0].mant);
+      if (mant > 0) {
+        push(`pend:${MES}`, 'warning', 'wrench', 'Solicitudes por atender',
+          `${mant} mantenimiento${mant !== 1 ? 's' : ''} esperan aprobación`,
+          '/bitacora');
       }
     }
 

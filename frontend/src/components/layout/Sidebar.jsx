@@ -9,7 +9,7 @@ import { useConfig } from '../../contexts/ConfigContext';
 const navItems = [
   { to: '/dashboard', icon: LayoutDashboard, label: 'Dashboard', roles: ['admin'] },
   { to: '/vehiculos', icon: Car,             label: 'Consulta Vehículos' },
-  { to: '/historia', icon: ClipboardList, label: 'Historia', labelEmpleado: 'Mi Historia' },
+  { to: '/bitacora', icon: ClipboardList, label: 'Bitácora', labelEmpleado: 'Mi Bitácora' },
   { to: '/anomalias', icon: AlertTriangle,   label: 'Anomalías' },
   { to: '/movimiento',icon: Activity,        label: 'Movimiento y Gasto', roles: ['admin'] },
   { to: '/reportes',  icon: BarChart3,       label: 'Reportes', roles: ['admin'] },

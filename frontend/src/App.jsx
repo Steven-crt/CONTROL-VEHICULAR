@@ -13,7 +13,7 @@ import Reportes from './pages/Reportes';
 import Usuarios from './pages/Usuarios';
 import Configuracion from './pages/Configuracion';
 import Anomalias from './pages/Anomalias';
-import Historia from './pages/Historia';
+import Bitacora from './pages/Bitacora';
 
 function PrivateRoute({ children }) {
   const { usuario, loading } = useAuth();
@@ -46,7 +46,7 @@ function AppRoutes() {
         <Route path="dashboard" element={<AdminRoute><Dashboard /></AdminRoute>} />
         <Route path="vehiculos" element={<Vehiculos />} />
         <Route path="vehiculos/:id" element={<VehiculoDetalle />} />
-        <Route path="historia" element={<Historia />} />
+        <Route path="bitacora" element={<Bitacora />} />
         <Route path="anomalias" element={<Anomalias />} />
         <Route path="movimiento" element={<AdminRoute><Movimiento /></AdminRoute>} />
         <Route path="reportes" element={<AdminRoute><Reportes /></AdminRoute>} />

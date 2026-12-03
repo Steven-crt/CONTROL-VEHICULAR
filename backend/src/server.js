@@ -181,6 +181,7 @@ app.use('/api/configuracion', require('./routes/configuracion'));
 app.use('/api/upload', require('./routes/upload'));
 app.use('/api/vehiculos', require('./routes/vehiculos'));
 app.use('/api/combustible', require('./routes/combustible'));
+app.use('/api/bitacora', require('./routes/bitacora'));
 app.use('/api/mantenimiento', require('./routes/mantenimiento'));
 app.use('/api/movimiento', require('./routes/movimiento'));
 app.use('/api/notificaciones', require('./routes/notificaciones'));

@@ -3,6 +3,7 @@
 
 const EVENTOS = {
   COMBUSTIBLE: 'combustible',
+  BITACORA: 'bitacora',
   MANTENIMIENTO: 'mantenimiento',
   ANOMALIA: 'anomalia',
   VEHICULO: 'vehiculo',

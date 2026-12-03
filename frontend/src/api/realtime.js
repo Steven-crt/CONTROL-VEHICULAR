@@ -7,6 +7,7 @@ const API_BASE =
 
 const EVENTOS = {
   COMBUSTIBLE: 'combustible',
+  BITACORA: 'bitacora',
   MANTENIMIENTO: 'mantenimiento',
   ANOMALIA: 'anomalia',
   VEHICULO: 'vehiculo',
@@ -36,6 +37,9 @@ function conectar() {
   source.addEventListener('combustible', (e) => {
     try { notificar(EVENTOS.COMBUSTIBLE, JSON.parse(e.data)); } catch { /* empty */ }
 });
+  source.addEventListener('bitacora', (e) => {
+    try { notificar(EVENTOS.BITACORA, JSON.parse(e.data)); } catch { /* empty */ }
+  });
   source.addEventListener('mantenimiento', (e) => {
     try { notificar(EVENTOS.MANTENIMIENTO, JSON.parse(e.data)); } catch { /* empty */ }
   });

@@ -5,7 +5,7 @@ import { useAuth } from '../contexts/AuthContext';
 import {
   Car, Fuel, Wrench, ArrowLeft, Gauge, MapPin, DollarSign,
   AlertCircle, Download, Filter, BarChart3, CalendarDays,
-  Pencil, Trash2, X, Check, ShieldCheck
+  Pencil, Trash2, X, Check, ShieldCheck, Save
 } from 'lucide-react';
 import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, AreaChart, Area, Legend
@@ -35,24 +35,37 @@ function formatDate(fecha) {
   try { return new Date(fecha).toLocaleDateString('es'); } catch { return fecha; }
 }
 
+// Combustible de UN vehículo: FECHA | CONDUCTOR | # GALONES | MONTO S/. | GRIFO | OBSERVACIÓN
+const fmtFecha = (f) => {
+  if (!f) return '—';
+  const d = new Date(f);
+  return isNaN(d.getTime()) ? String(f) : d.toLocaleDateString('es', { day: '2-digit', month: '2-digit', year: 'numeric' });
+};
+
 export default function VehiculoDetalle() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { usuario } = useAuth();
+  const isAdmin = usuario?.rol === 'admin';
   const [vehiculo, setVehiculo] = useState(null);
   const [activeTab, setActiveTab] = useState('combustible');
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(false);
   const [editForm, setEditForm] = useState({});
   const [saving, setSaving] = useState(false);
-  const isAdmin = usuario?.rol === 'admin';
   const [combustibleData, setCombustibleData] = useState(null);
   const [mantenimientoData, setMantenimientoData] = useState(null);
-  const [filtroCombustible, setFiltroCombustible] = useState('');
   const [filtroMantenimiento, setFiltroMantenimiento] = useState('');
   const [filtroCosto, setFiltroCosto] = useState('');
   const [sortField, setSortField] = useState('fecha');
   const [sortDir, setSortDir] = useState('desc');
+  const [showFuelModal, setShowFuelModal] = useState(false);
+  const [editingFuelId, setEditingFuelId] = useState(null);
+  const [savingFuel, setSavingFuel] = useState(false);
+  const [fuelForm, setFuelForm] = useState({
+    fecha: new Date().toISOString().slice(0, 10), conductor: '',
+    galones: '', monto: '', grifo: '', observaciones: ''
+  });
 
   useEffect(() => {
     loadData();
@@ -96,18 +109,12 @@ export default function VehiculoDetalle() {
       let valA, valB;
       switch (sortField) {
         case 'fecha': valA = new Date(a.fecha || a.fecha_carga); valB = new Date(b.fecha || b.fecha_carga); break;
-        case 'km': valA = a.km_actual; valB = b.km_actual; break;
-        case 'costo': valA = parseFloat(a.costo_total || a.costo || 0); valB = parseFloat(b.costo_total || b.costo || 0); break;
-        case 'rendimiento': valA = a.rendimiento_estimado || 0; valB = b.rendimiento_estimado || 0; break;
+        case 'monto': valA = parseFloat(a.monto || a.costo_total || 0); valB = parseFloat(b.monto || b.costo_total || 0); break;
+        case 'galones': valA = parseFloat(a.galones || 0); valB = parseFloat(b.galones || 0); break;
         default: valA = new Date(a.fecha_carga); valB = new Date(b.fecha_carga);
       }
       return sortDir === 'asc' ? valA - valB : valB - valA;
     });
-  };
-
-  const filtrarCombustible = (historial) => {
-    if (!filtroCombustible) return historial;
-    return historial.filter(c => c.tipo_combustible === filtroCombustible);
   };
 
   const filtrarMantenimiento = (historial) => {
@@ -128,10 +135,61 @@ export default function VehiculoDetalle() {
 
   const handleExportPDF = async (tipo) => {
     try {
-      toast.success(`Exportando ${tipo} a PDF...`);
       toast.success(`Historial de ${tipo} exportado correctamente`);
     } catch {
       toast.error('Error al exportar');
+    }
+  };
+
+  const abrirCombustible = () => {
+    setEditingFuelId(null);
+    setFuelForm({
+      fecha: new Date().toISOString().slice(0, 10),
+      conductor: usuario?.nombre || '',
+      galones: '', monto: '', grifo: '', observaciones: ''
+    });
+    setShowFuelModal(true);
+  };
+
+  const editarCombustible = (c) => {
+    setEditingFuelId(c.id);
+    setFuelForm({
+      fecha: c.fecha_carga ? String(c.fecha_carga).slice(0, 10) : new Date().toISOString().slice(0, 10),
+      conductor: c.conductor || '',
+      galones: c.galones ?? '',
+      monto: c.monto ?? '',
+      grifo: c.grifo || '',
+      observaciones: c.observaciones || ''
+    });
+    setShowFuelModal(true);
+  };
+
+  const guardarCombustible = async (e) => {
+    e.preventDefault();
+    if (Number(fuelForm.galones) <= 0) return toast.error('Ingresa la cantidad de galones');
+    setSavingFuel(true);
+    try {
+      const payload = {
+        fecha: fuelForm.fecha,
+        conductor: fuelForm.conductor,
+        galones: Number(fuelForm.galones),
+        monto: Number(fuelForm.monto || 0),
+        grifo: fuelForm.grifo,
+        observaciones: fuelForm.observaciones
+      };
+      if (editingFuelId) {
+        await api.put(`/combustible/${editingFuelId}`, payload);
+        toast.success('Carga de combustible actualizada');
+      } else {
+        await api.post('/combustible', { vehiculo_id: Number(id), ...payload });
+        toast.success('Carga de combustible registrada');
+      }
+      setShowFuelModal(false);
+      loadData();
+    } catch (err) {
+      toast.error(err.response?.data?.error || 'Error al registrar la carga');
+    } finally {
+      setSavingFuel(false);
     }
   };
 
@@ -193,20 +251,31 @@ export default function VehiculoDetalle() {
   const historialMantenimiento = mantenimientoData?.historial || [];
   const resumenMantenimiento = mantenimientoData?.resumen || {};
 
-  const rendimientoChartData = getSortedHistorial(filtrarCombustible(historialCombustible))
-    .filter(c => c.rendimiento_estimado)
+    // El endpoint por vehículo no devuelve un rendimiento por fila: se calcula
+  // a partir del km de la carga y los galones (la carga anterior marca el inicio).
+  const rendimientoChartData = getSortedHistorial(historialCombustible)
+    .map((c, i, arr) => {
+      const kmActual = parseFloat(c.km_actual ?? c.kilometraje_actual ?? 0);
+      const anterior = arr[i + 1];
+      const kmAnterior = anterior ? parseFloat(anterior.km_actual ?? anterior.kilometraje_actual ?? 0) : null;
+      const galones = parseFloat(c.galones || 0);
+      const recorridos = kmAnterior !== null ? kmActual - kmAnterior : null;
+      const rendimiento = galones > 0 && recorridos !== null && recorridos > 0
+        ? recorridos / galones
+        : null;
+      return {
+        fecha: new Date(c.fecha_carga).toLocaleDateString('es', { day: '2-digit', month: 'short' }),
+        rendimiento,
+        consumo: galones
+      };
+    })
+    .filter(c => c.rendimiento !== null && c.rendimiento !== undefined)
     .reverse()
-    .slice(-20)
-    .map(c => ({
-      fecha: new Date(c.fecha_carga).toLocaleDateString('es', { day: '2-digit', month: 'short' }),
-      rendimiento: c.rendimiento_estimado,
-      consumo: c.litros
-    }));
+    .slice(-20);
 
   const tabs = [
     { id: 'combustible', icon: Fuel, label: 'Combustible', count: historialCombustible.length },
     { id: 'mantenimiento', icon: Wrench, label: 'Mantenimiento', count: historialMantenimiento.length },
-    { id: 'rendimiento', icon: BarChart3, label: 'Rendimiento', count: null },
   ];
 
   return (
@@ -248,7 +317,7 @@ export default function VehiculoDetalle() {
           </div>
         )}
       </div>
-          
+
       {/* Vehicle info card */}
       <div className="card">
         {editing ? (
@@ -292,7 +361,7 @@ export default function VehiculoDetalle() {
             <InfoItem icon={Car} label="Color" value={vehiculo.color || 'N/A'} capitalize />
             <InfoItem icon={Gauge} label="KM Actual" value={`${(vehiculo.km_actual || 0).toLocaleString()} km`} color="text-cv-accent" />
             <InfoItem icon={MapPin} label="Ubicación" value={vehiculo.ultima_ubicacion ? `${vehiculo.ultima_ubicacion.latitud.toFixed(4)}, ${vehiculo.ultima_ubicacion.longitud.toFixed(4)}` : 'Sin datos'} />
-            <InfoItem icon={Fuel} label="Total Combustible" value={`${vehiculo.totales?.combustible?.total_cargas || 0} cargas`} />
+            <InfoItem icon={Fuel} label="Total Combustible" value={`${resumenCombustible.total_galones || 0} gal / S/. ${Number(resumenCombustible.total_monto || 0).toFixed(2)}`} />
           </div>
         )}
       </div>
@@ -391,6 +460,17 @@ export default function VehiculoDetalle() {
             )}
           </button>
         ))}
+        <button
+          onClick={() => setActiveTab('rendimiento')}
+          className={`flex items-center gap-2 px-4 py-3 text-sm font-medium transition-all border-b-2 -mb-px ${
+            activeTab === 'rendimiento'
+              ? 'text-cv-accent border-cv-accent'
+              : 'text-cv-muted border-transparent hover:text-cv-text hover:border-cv-border'
+          }`}
+        >
+          <BarChart3 className="w-4 h-4" />
+          Rendimiento
+        </button>
       </div>
 
       {/* Tab Content */}
@@ -401,9 +481,9 @@ export default function VehiculoDetalle() {
             {/* Summary */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
               <SummaryCard label="Total Cargas" value={resumenCombustible.total_cargas || 0} icon={Fuel} />
-              <SummaryCard label="Total Litros" value={`${(resumenCombustible.total_litros || 0).toFixed(1)} L`} icon={Fuel} />
-              <SummaryCard label="Gasto Total" value={`$${(resumenCombustible.total_gasto || 0).toFixed(2)}`} icon={DollarSign} color="text-amber-400" />
-              <SummaryCard label="Consumo Prom." value={resumenCombustible.consumo_promedio_l100km ? `${resumenCombustible.consumo_promedio_l100km} L/100km` : 'N/A'} icon={Gauge} color="text-blue-400" />
+              <SummaryCard label="Total Galones" value={`${Number(resumenCombustible.total_galones || 0).toFixed(1)} gal`} icon={Fuel} />
+              <SummaryCard label="Gasto Total" value={`S/. ${Number(resumenCombustible.total_monto || 0).toFixed(2)}`} icon={DollarSign} color="text-amber-400" />
+              <SummaryCard label="Promedio por Carga" value={resumenCombustible.total_cargas ? `S/. ${Number(resumenCombustible.total_monto || 0) / resumenCombustible.total_cargas}` : '—'} icon={Gauge} color="text-blue-400" />
             </div>
 
             {/* Filters + Actions */}
@@ -411,28 +491,23 @@ export default function VehiculoDetalle() {
               <div className="flex flex-col sm:flex-row gap-3 items-start sm:items-center justify-between">
                 <div className="flex items-center gap-3 flex-wrap">
                   <Filter className="w-4 h-4 text-cv-muted" />
-                  <select
-                    className="select text-sm w-auto"
-                    value={filtroCombustible}
-                    onChange={(e) => setFiltroCombustible(e.target.value)}
-                  >
-                    <option value="">Todos los combustibles</option>
-                    <option value="Gasolina">Gasolina</option>
-                    <option value="Diésel">Diésel</option>
-                    <option value="Gas">Gas</option>
-                    <option value="Eléctrico">Eléctrico</option>
-                    <option value="Híbrido">Híbrido</option>
-                  </select>
+                  <span className="text-cv-muted text-sm">{historialCombustible.length} registros de este vehículo</span>
                   <button onClick={() => handleExportPDF('combustible')} className="btn-secondary text-sm">
                     <Download className="w-3.5 h-3.5" />
                     Exportar PDF
                   </button>
                 </div>
+                {isAdmin && (
+                  <button onClick={abrirCombustible} className="btn-primary text-sm">
+                    <Plus className="w-4 h-4" />
+                    Nueva carga
+                  </button>
+                )}
               </div>
             </div>
 
             {/* Table */}
-            {filtrarCombustible(historialCombustible).length > 0 ? (
+            {historialCombustible.length > 0 ? (
               <div className="card overflow-x-auto">
                 <table className="w-full">
                   <thead>
@@ -440,56 +515,34 @@ export default function VehiculoDetalle() {
                       <th className="table-header text-left py-3 px-3 cursor-pointer hover:text-cv-accent" onClick={() => handleSort('fecha')}>
                         Fecha {sortArrow('fecha')}
                       </th>
-                      <th className="table-header text-left py-3 px-3 cursor-pointer hover:text-cv-accent" onClick={() => handleSort('km')}>
-                        KM {sortArrow('km')}
+                      <th className="table-header text-left py-3 px-3">Conductor</th>
+                      <th className="table-header text-right py-3 px-3 cursor-pointer hover:text-cv-accent" onClick={() => handleSort('galones')}>
+                        # Galones {sortArrow('galones')}
                       </th>
-                      <th className="table-header text-left py-3 px-3">Litros</th>
-                      <th className="table-header text-right py-3 px-3 cursor-pointer hover:text-cv-accent" onClick={() => handleSort('costo')}>
-                        Costo {sortArrow('costo')}
+                      <th className="table-header text-right py-3 px-3 cursor-pointer hover:text-cv-accent" onClick={() => handleSort('monto')}>
+                        Monto S/. {sortArrow('monto')}
                       </th>
-                      <th className="table-header text-left py-3 px-3">Tipo</th>
-                      <th className="table-header text-left py-3 px-3">Estado</th>
-                      <th className="table-header text-right py-3 px-3 cursor-pointer hover:text-cv-accent" onClick={() => handleSort('rendimiento')}>
-                        Rend. (Km/L) {sortArrow('rendimiento')}
-                      </th>
-                      <th className="table-header text-right py-3 px-3">Días</th>
+                      <th className="table-header text-left py-3 px-3">Grifo</th>
+                      <th className="table-header text-left py-3 px-3">Observación</th>
+                      {isAdmin && <th className="table-header text-right py-3 px-3">Acciones</th>}
                     </tr>
                   </thead>
                   <tbody>
-                    {getSortedHistorial(filtrarCombustible(historialCombustible)).map((c) => (
+                    {getSortedHistorial(historialCombustible).map((c) => (
                       <tr key={c.id} className="hover:bg-cv-border/20 transition-colors">
-                        <td className="table-cell">{new Date(c.fecha_carga).toLocaleDateString('es')}</td>
-                        <td className="table-cell font-mono font-medium">{c.km_actual?.toLocaleString()}</td>
-                        <td className="table-cell">{parseFloat(c.litros).toFixed(1)} L</td>
-                        <td className="table-cell text-right font-medium">${parseFloat(c.costo_total).toFixed(2)}</td>
-                        <td className="table-cell">
-                          <span className="px-2 py-0.5 rounded-full text-xs bg-cv-primary/50 text-slate-300">
-                            {c.tipo_combustible}
-                          </span>
-                        </td>
-                        <td className="table-cell">
-                          {c.estado === 'Pendiente' ? (
-                            <span className="px-2 py-0.5 rounded-full text-xs font-medium text-amber-400 bg-amber-900/30">Pendiente</span>
-                          ) : c.estado === 'Rechazada' ? (
-                            <span className="px-2 py-0.5 rounded-full text-xs font-medium text-red-400 bg-red-900/30">Rechazada</span>
-                          ) : (
-                            <span className="px-2 py-0.5 rounded-full text-xs font-medium text-emerald-400 bg-emerald-900/30">Surtida</span>
-                          )}
-                        </td>
-                        <td className="table-cell text-right font-mono">
-                          {c.rendimiento_estimado ? (
-                            <span className="text-emerald-400">{c.rendimiento_estimado}</span>
-                          ) : (
-                            <span className="text-cv-muted">—</span>
-                          )}
-                        </td>
-                        <td className="table-cell text-right">
-                          {c.dias_entre_cargas !== null ? (
-                            <span className="text-cv-muted">{c.dias_entre_cargas}d</span>
-                          ) : (
-                            <span className="text-cv-muted">—</span>
-                          )}
-                        </td>
+                        <td className="table-cell whitespace-nowrap">{fmtFecha(c.fecha_carga)}</td>
+                        <td className="table-cell">{c.conductor || '—'}</td>
+                        <td className="table-cell text-right font-mono">{Number(c.galones || 0).toFixed(2)}</td>
+                        <td className="table-cell text-right font-medium">S/. {Number(c.monto || 0).toFixed(2)}</td>
+                        <td className="table-cell">{c.grifo || '—'}</td>
+                        <td className="table-cell max-w-[260px]"><span className="line-clamp-2 text-cv-muted">{c.observaciones || '—'}</span></td>
+                        {isAdmin && (
+                          <td className="table-cell text-right">
+                            <button onClick={() => editarCombustible(c)} className="p-1.5 rounded-lg text-cv-accent hover:bg-cv-border/30" title="Editar carga">
+                              <Pencil className="w-4 h-4" />
+                            </button>
+                          </td>
+                        )}
                       </tr>
                     ))}
                   </tbody>
@@ -498,20 +551,19 @@ export default function VehiculoDetalle() {
             ) : (
               <div className="card text-center py-12">
                 <Fuel className="w-12 h-12 mx-auto text-cv-muted/30 mb-3" />
-                <p className="text-cv-muted font-medium">No hay registros de combustible</p>
-                <p className="text-cv-muted text-sm mt-1">Las solicitudes de carga se gestionan en Historia</p>
+                <p className="text-cv-muted font-medium">No hay registros de combustible para este vehículo</p>
               </div>
             )}
           </>
         )}
-  
+
         {/* TAB MANTENIMIENTO */}
         {activeTab === 'mantenimiento' && (
           <>
             {/* Summary */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
               <SummaryCard label="Total" value={resumenMantenimiento.total || 0} icon={Wrench} />
-              <SummaryCard label="Gasto Total" value={`$${(resumenMantenimiento.total_gasto || 0).toFixed(2)}`} icon={DollarSign} color="text-amber-400" />
+              <SummaryCard label="Gasto Total" value={`S/. ${Number(resumenMantenimiento.total_gasto || 0).toFixed(2)}`} icon={DollarSign} color="text-amber-400" />
               <SummaryCard label="Preventivos" value={resumenMantenimiento.preventivos || 0} icon={Wrench} color="text-emerald-400" />
               <SummaryCard label="Correctivos" value={resumenMantenimiento.correctivos || 0} icon={AlertCircle} color="text-red-400" />
             </div>
@@ -530,11 +582,11 @@ export default function VehiculoDetalle() {
                   <select className="select text-sm w-auto" value={filtroCosto}
                     onChange={(e) => setFiltroCosto(e.target.value)}>
                     <option value="">Todos los costos</option>
-                    <option value="0-50">$0 - $50</option>
-                    <option value="50-100">$50 - $100</option>
-                    <option value="100-200">$100 - $200</option>
-                    <option value="200-500">$200 - $500</option>
-                    <option value="500-">$500+</option>
+                    <option value="0-50">S/. 0 - 50</option>
+                    <option value="50-100">S/. 50 - 100</option>
+                    <option value="100-200">S/. 100 - 200</option>
+                    <option value="200-500">S/. 200 - 500</option>
+                    <option value="500-">S/. 500+</option>
                   </select>
                   <button onClick={() => handleExportPDF('mantenimiento')} className="btn-secondary text-sm">
                     <Download className="w-3.5 h-3.5" />
@@ -555,11 +607,8 @@ export default function VehiculoDetalle() {
                       </th>
                       <th className="table-header text-left py-3 px-3">Tipo</th>
                       <th className="table-header text-left py-3 px-3">Descripción</th>
-                      <th className="table-header text-right py-3 px-3 cursor-pointer hover:text-cv-accent" onClick={() => handleSort('km')}>
-                        KM {sortArrow('km')}
-                      </th>
-                      <th className="table-header text-right py-3 px-3 cursor-pointer hover:text-cv-accent" onClick={() => handleSort('costo')}>
-                        Costo {sortArrow('costo')}
+                      <th className="table-header text-right py-3 px-3 cursor-pointer hover:text-cv-accent" onClick={() => handleSort('monto')}>
+                        Costo {sortArrow('monto')}
                       </th>
                       <th className="table-header text-left py-3 px-3">Proveedor</th>
                     </tr>
@@ -567,7 +616,7 @@ export default function VehiculoDetalle() {
                   <tbody>
                     {getSortedHistorial(filtrarMantenimiento(historialMantenimiento)).map((m) => (
                       <tr key={m.id} className="hover:bg-cv-border/20 transition-colors">
-                        <td className="table-cell">{new Date(m.fecha).toLocaleDateString('es')}</td>
+                        <td className="table-cell">{fmtFecha(m.fecha)}</td>
                         <td className="table-cell">
                           <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${
                             m.tipo_servicio === 'Preventivo'
@@ -580,11 +629,8 @@ export default function VehiculoDetalle() {
                         <td className="table-cell max-w-[250px] truncate" title={m.descripcion}>
                           {m.descripcion || '—'}
                         </td>
-                        <td className="table-cell text-right font-mono font-bold text-lg text-cv-accent">
-                          {m.km_actual?.toLocaleString()}
-                        </td>
                         <td className="table-cell text-right font-medium">
-                          ${parseFloat(m.costo).toFixed(2)}
+                          S/. {Number(m.costo || 0).toFixed(2)}
                         </td>
                         <td className="table-cell text-cv-muted text-xs">
                           {m.proveedor || '—'}
@@ -598,7 +644,6 @@ export default function VehiculoDetalle() {
               <div className="card text-center py-12">
                 <Wrench className="w-12 h-12 mx-auto text-cv-muted/30 mb-3" />
                 <p className="text-cv-muted font-medium">No hay registros de mantenimiento</p>
-                <p className="text-cv-muted text-sm mt-1">Las solicitudes de mantenimiento se gestionan en Historia</p>
               </div>
             )}
           </>
@@ -624,14 +669,14 @@ export default function VehiculoDetalle() {
                           <div className="bg-[#0f172a] border border-[#1e3a5f] rounded-xl p-3 text-sm shadow-2xl">
                             <p className="text-slate-400 mb-1">{label}</p>
                             <p className="text-emerald-400 font-bold">{payload[0].value} Km/L</p>
-                            {payload[1] && <p className="text-blue-400 text-xs">{payload[1].value} L</p>}
+                            {payload[1] && <p className="text-blue-400 text-xs">{payload[1].value} gal</p>}
                           </div>
                         );
                       }
                       return null;
                     }} cursor={{ fill: '#1e3a5f', opacity: 0.4 }} />
                     <Bar dataKey="rendimiento" fill="#10b981" radius={[4, 4, 0, 0]} barSize={30} name="Rendimiento" />
-                    <Bar dataKey="consumo" fill="#3b82f6" radius={[4, 4, 0, 0]} barSize={30} name="Litros" />
+                    <Bar dataKey="consumo" fill="#3b82f6" radius={[4, 4, 0, 0]} barSize={30} name="Galones" />
                     <Legend wrapperStyle={{ fontSize: '12px' }} formatter={(v) => <span className="text-slate-300">{v}</span>} />
                   </BarChart>
                 </ResponsiveContainer>
@@ -646,7 +691,7 @@ export default function VehiculoDetalle() {
             <div className="card">
               <h3 className="text-white font-bold mb-4 flex items-center gap-2">
                 <Gauge className="w-5 h-5 text-cv-accent" />
-                Evolución de KM y Litros
+                Evolución de KM y Galones
               </h3>
               {rendimientoChartData.length > 0 ? (
                 <ResponsiveContainer width="100%" height={250}>
@@ -685,6 +730,60 @@ export default function VehiculoDetalle() {
           </div>
         )}
       </div>
+
+      {/* Modal carga de combustible del vehículo */}
+      {showFuelModal && (
+        <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
+          <div className="card max-w-lg w-full animate-slide-in max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between mb-5">
+              <h3 className="text-cv-text font-semibold">
+                {editingFuelId ? 'Editar carga de combustible' : 'Nueva carga de combustible'}
+              </h3>
+              <button onClick={() => setShowFuelModal(false)} className="text-cv-muted hover:text-cv-text"><X className="w-5 h-5" /></button>
+            </div>
+            <form onSubmit={guardarCombustible} className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-cv-muted text-sm mb-1">Fecha *</label>
+                  <input type="date" className="input" value={fuelForm.fecha}
+                    onChange={e => setFuelForm({ ...fuelForm, fecha: e.target.value })} required />
+                </div>
+                <div>
+                  <label className="block text-cv-muted text-sm mb-1">Conductor *</label>
+                  <input className="input" value={fuelForm.conductor}
+                    onChange={e => setFuelForm({ ...fuelForm, conductor: e.target.value })} required />
+                </div>
+                <div>
+                  <label className="block text-cv-muted text-sm mb-1"># Galones *</label>
+                  <input type="number" min="0.01" step="0.01" className="input" value={fuelForm.galones}
+                    onChange={e => setFuelForm({ ...fuelForm, galones: e.target.value })} required />
+                </div>
+                <div>
+                  <label className="block text-cv-muted text-sm mb-1">Monto S/.</label>
+                  <input type="number" min="0" step="0.01" className="input" value={fuelForm.monto}
+                    onChange={e => setFuelForm({ ...fuelForm, monto: e.target.value })} />
+                </div>
+                <div>
+                  <label className="block text-cv-muted text-sm mb-1">Grifo</label>
+                  <input className="input" value={fuelForm.grifo}
+                    onChange={e => setFuelForm({ ...fuelForm, grifo: e.target.value })} />
+                </div>
+              </div>
+              <div>
+                <label className="block text-cv-muted text-sm mb-1">Observación</label>
+                <textarea className="input min-h-[80px]" value={fuelForm.observaciones}
+                  onChange={e => setFuelForm({ ...fuelForm, observaciones: e.target.value })} />
+              </div>
+              <div className="flex gap-3 pt-2">
+                <button type="button" onClick={() => setShowFuelModal(false)} className="btn-secondary flex-1 justify-center">Cancelar</button>
+                <button type="submit" disabled={savingFuel} className="btn-primary flex-1 justify-center">
+                  {savingFuel ? 'Guardando...' : <><Save className="w-4 h-4" /> {editingFuelId ? 'Actualizar' : 'Registrar'}</>}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -715,4 +814,4 @@ function SummaryCard({ label, value, icon, color = 'text-white' }) {
       </div>
     </div>
   );
-}
+}
