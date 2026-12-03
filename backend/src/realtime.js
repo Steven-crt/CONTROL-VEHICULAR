@@ -6,6 +6,7 @@ const EVENTOS = {
   MANTENIMIENTO: 'mantenimiento',
   ANOMALIA: 'anomalia',
   VEHICULO: 'vehiculo',
+  ALERTA: 'alerta',
   NOTIFICACIONES: 'notificaciones'
 };
 

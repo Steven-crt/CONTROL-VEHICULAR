@@ -5,7 +5,8 @@ const auth = require('../middleware/auth');
 const { internalError } = require('../utils/httpErrors');
 const { str, num, intId, date, body } = require('../utils/validate');
 const { EVENTOS, logEvento } = require('../utils/audit');
-const { EVENTOS: RT, emitirCambio } = require('../realtime');
+const { registrarAlertaSiRiesgo } = require('../utils/alertasCombustible');
+const { EVENTOS: RT, emitirCambio, emitirCambioRol } = require('../realtime');
 
 const LIMIT_MAX = 200;
 
@@ -256,6 +257,10 @@ router.post('/', auth(), async (req, res) => {
     if (!esPendiente) {
       await actualizarKmVehiculo(vehiculo_id, km_actual);
       emitirCambio(RT.COMBUSTIBLE, { accion: 'nuevo', id: result.insertId, vehiculo_id });
+      try {
+        await registrarAlertaSiRiesgo(vehiculo_id);
+        emitirCambioRol(RT.ALERTA, 'admin', { accion: 'evaluado', vehiculo_id });
+      } catch (e) { console.error('[alertas] no se pudo evaluar alertas:', e.message); }
       res.status(201).json({ id: result.insertId, message: 'Carga de combustible registrada', estado: 'Surtida' });
     } else {
       emitirCambio(RT.COMBUSTIBLE, { accion: 'nuevo', id: result.insertId, vehiculo_id });
@@ -265,6 +270,98 @@ router.post('/', auth(), async (req, res) => {
         estado: 'Pendiente'
       });
     }
+  } catch (err) {
+    internalError(res, err, 'combustible');
+  }
+});
+
+// PUT /api/combustible/:id - Editar una carga de combustible registrada
+// Permite corregir litros, costo, precio, tipo de combustible, km y observaciones.
+// Edición parcial: solo se actualizan los campos enviados. Un empleado solo puede
+// editar sus propias solicitudes pendientes (antes de que sean surtidas); las
+// surtidas solo las corrige el admin.
+router.put('/:id', auth(), async (req, res) => {
+  const id = intId(req.params.id, { label: 'id' }).value;
+  const esAdmin = req.user?.rol === 'admin';
+  const raw = req.body || {};
+
+  const v = {};
+
+  // numéricos opcionales: ausente / null / '' = no modificar
+  const NUM_EDITABLES = {
+    litros: { min: 0.01, max: 100000, label: 'litros' },
+    costo_total: { min: 0, max: 1000000000, label: 'costo total' },
+    precio_unitario: { min: 0, max: 10000000, label: 'precio unitario' },
+    km_actual: { min: 0, max: 9999999, label: 'km actual' }
+  };
+  for (const [k, opts] of Object.entries(NUM_EDITABLES)) {
+    if (raw[k] === undefined || raw[k] === null || raw[k] === '') continue;
+    const r = num(raw[k], opts);
+    if (!r.ok) return res.status(400).json({ error: r.error });
+    v[k] = r.value;
+  }
+
+  if (raw.tipo_combustible !== undefined) {
+    const r = str(raw.tipo_combustible, { max: 30, label: 'tipo de combustible' });
+    if (!r.ok) return res.status(400).json({ error: r.error });
+    // sin fallback silencioso: un tipo inválido se rechaza
+    if (!r.value || !TIPOS_COMBUSTIBLE_VALIDOS.includes(r.value))
+      return res.status(400).json({ error: `tipo de combustible inválido. Usa: ${TIPOS_COMBUSTIBLE_VALIDOS.join(', ')}` });
+    v.tipo_combustible = r.value;
+  }
+
+  if (raw.observaciones !== undefined) {
+    const r = str(raw.observaciones, { max: 500, label: 'observaciones' });
+    if (!r.ok) return res.status(400).json({ error: r.error });
+    v.observaciones = r.value; // '' limpia las observaciones
+  }
+
+  if (Object.keys(v).length === 0)
+    return res.status(400).json({ error: 'Debe enviar al menos un campo para editar' });
+
+  try {
+    const [rows] = await db.query('SELECT * FROM solicitudes_combustible WHERE id = ?', [id]);
+    if (rows.length === 0) return res.status(404).json({ error: 'Carga no encontrada' });
+    const carga = rows[0];
+
+    if (!esAdmin) {
+      // Empleado: solo puede corregir su propia solicitud pendiente
+      if (carga.solicitante_id !== req.user.id || carga.estado !== 'Pendiente')
+        return res.status(403).json({ error: 'Solo puedes editar tus propias solicitudes pendientes' });
+    }
+
+    const litrosFinal = v.litros ?? carga.galones_surtidos ?? carga.galones_solicitados;
+    const kmFinal = v.km_actual ?? carga.kilometraje_actual;
+    const precioFinal = v.precio_unitario ?? carga.precio_por_galon ?? 0;
+    // costo explícito manda; si litros/precio realmente cambian sin costo
+    // explícito se recalcula; en otro caso se conserva el costo registrado.
+    const litrosCambia = v.litros !== undefined && Number(v.litros) !== Number(carga.galones_surtidos ?? carga.galones_solicitados ?? 0);
+    const precioCambia = v.precio_unitario !== undefined && Number(v.precio_unitario) !== Number(carga.precio_por_galon ?? 0);
+    const costoFinal = v.costo_total ??
+      ((litrosCambia || precioCambia)
+        ? precioFinal * (litrosFinal || 0)
+        : (carga.costo_total ?? precioFinal * (litrosFinal || 0)));
+
+    const sets = ['galones_surtidos = ?', 'kilometraje_actual = ?', 'precio_por_galon = ?', 'costo_total = ?'];
+    const params = [litrosFinal, kmFinal, precioFinal, costoFinal];
+    if (v.litros !== undefined) { sets.push('galones_solicitados = ?'); params.push(v.litros); }
+    if (v.tipo_combustible !== undefined) { sets.push('tipo_combustible = ?'); params.push(v.tipo_combustible); }
+    if (v.observaciones !== undefined) { sets.push('observaciones = ?'); params.push(v.observaciones); }
+
+    await db.query(`UPDATE solicitudes_combustible SET ${sets.join(', ')} WHERE id = ?`, [...params, id]);
+
+    // Si el vehículo estaba por debajo del km informado, se actualiza.
+    await actualizarKmVehiculo(carga.vehiculo_id, kmFinal);
+
+    logEvento(EVENTOS.ACCION_ADMIN, req, `editó carga combustible id=${id} por usuario id=${req.user.id}`);
+    emitirCambio(RT.COMBUSTIBLE, { accion: 'editado', id, vehiculo_id: carga.vehiculo_id });
+    // Los cambios de costo re-evalúan las alertas de gasto del vehículo.
+    try {
+      await registrarAlertaSiRiesgo(carga.vehiculo_id);
+      emitirCambioRol(RT.ALERTA, 'admin', { accion: 'evaluado', vehiculo_id: carga.vehiculo_id });
+    } catch (e) { console.error('[alertas] no se pudo evaluar alertas:', e.message); }
+
+    res.json({ id, message: 'Carga de combustible actualizada', estado: carga.estado });
   } catch (err) {
     internalError(res, err, 'combustible');
   }
@@ -306,6 +403,11 @@ router.put('/:id/atender', auth(['admin']), async (req, res) => {
     await actualizarKmVehiculo(sol.vehiculo_id, sol.kilometraje_actual);
     logEvento(EVENTOS.ACCION_ADMIN, req, `aprobó solicitud combustible id=${id}`);
     emitirCambio(RT.COMBUSTIBLE, { accion: 'atendida', id, vehiculo_id: sol.vehiculo_id });
+    // Al surtirse, la carga ya tiene costo real: se evalúan las alertas de gasto.
+    try {
+      await registrarAlertaSiRiesgo(sol.vehiculo_id);
+      emitirCambioRol(RT.ALERTA, 'admin', { accion: 'evaluado', vehiculo_id: sol.vehiculo_id });
+    } catch (e) { console.error('[alertas] no se pudo evaluar alertas:', e.message); }
     res.json({ message: 'Solicitud surtida', estado: 'Surtida' });
   } catch (err) {
     internalError(res, err, 'combustible');

@@ -2,7 +2,7 @@ import { NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import {
   LayoutDashboard, LogOut, Users, Settings, BarChart3, Car, Activity,
-  ClipboardList, AlertTriangle
+  ClipboardList, AlertTriangle, BellRing
 } from 'lucide-react';
 import { useConfig } from '../../contexts/ConfigContext';
 
@@ -11,6 +11,7 @@ const navItems = [
   { to: '/vehiculos', icon: Car,             label: 'Consulta Vehículos' },
   { to: '/historia', icon: ClipboardList, label: 'Historia', labelEmpleado: 'Mi Historia' },
   { to: '/anomalias', icon: AlertTriangle,   label: 'Anomalías' },
+  { to: '/alertas', icon: BellRing, label: 'Alertas de Gasto', roles: ['admin'] },
   { to: '/movimiento',icon: Activity,        label: 'Movimiento y Gasto', roles: ['admin'] },
   { to: '/reportes',  icon: BarChart3,       label: 'Reportes', roles: ['admin'] },
   { to: '/usuarios',  icon: Users,           label: 'Usuarios', roles: ['admin'] },

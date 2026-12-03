@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import api from '../api/axios';
 import { useRealTime } from '../api/realtime';
 import toast from '../components/toastStore';
-import { Fuel, Wrench, Check, X as XIcon, History } from 'lucide-react';
+import { Fuel, Wrench, Check, X as XIcon, History, Pencil, Save } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 const ESTADO_COLORS = {
   Pendiente: 'text-amber-400 bg-amber-900/30',
@@ -26,6 +26,8 @@ export default function Historia() {
   const [vehiculos, setVehiculos] = useState([]);
   const [filtroEstado, setFiltroEstado] = useState('');
   const [modal, setModal] = useState(false);
+  const [modo, setModo] = useState('nuevo'); // 'nuevo' | 'editar'
+  const [editId, setEditId] = useState(null);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({ vehiculo_id: '', litros: '', km_actual: '', tipo_combustible: 'Gasolina', observaciones: '' });
 
@@ -50,14 +52,37 @@ export default function Historia() {
   const eventoVivo = useMemo(() => (tab === 'combustible' ? 'combustible' : 'mantenimiento'), [tab]);
   useRealTime([eventoVivo], () => { fetchHistorial(); });
 
-  const openAdd = () => setModal(true);
+  const openAdd = () => {
+    setModo('nuevo');
+    setEditId(null);
+    setForm({ vehiculo_id: '', litros: '', km_actual: '', tipo_combustible: 'Gasolina', observaciones: '' });
+    setModal(true);
+  };
 
-  const saveSolicitud = async (e) => {
+  // Editar una carga de combustible existente. Solo admin y solo cargas surtidas.
+  const editar = (p) => {
+    setModo('editar');
+    setEditId(p.id);
+    setForm({
+      vehiculo_id: String(p.vehiculo_id),
+      litros: p.litros ?? p.litros_solicitados ?? '',
+      km_actual: p.km_actual ?? '',
+      tipo_combustible: p.tipo_combustible || 'Gasolina',
+      observaciones: p.observaciones || ''
+    });
+    setModal(true);
+  };
+
+  const guardar = async (e) => {
     e.preventDefault();
     if (!form.vehiculo_id) return toast.error('Selecciona un vehículo');
     setSaving(true);
     try {
-      if (tab === 'combustible') {
+      if (modo === 'editar') {
+        // El admin corrige la carga ya surtida (litros, km, tipo y observaciones).
+        await api.put(`/combustible/${editId}`, form);
+        toast.success('Carga de combustible actualizada');
+      } else if (tab === 'combustible') {
         await api.post('/combustible', {
           vehiculo_id: form.vehiculo_id,
           litros: Number(form.litros),
@@ -72,7 +97,7 @@ export default function Historia() {
           descripcion: form.observaciones || 'Solicitud de mantenimiento'
         });
       }
-      toast.success('Solicitud enviada. Queda pendiente de aprobación.');
+      toast.success(modo === 'editar' ? 'Cambios guardados' : 'Solicitud enviada. Queda pendiente de aprobación.');
       setModal(false);
       setForm({ vehiculo_id: '', litros: '', km_actual: '', tipo_combustible: 'Gasolina', observaciones: '' });
       setFiltroEstado('');
@@ -167,7 +192,18 @@ export default function Historia() {
                           <button onClick={() => atender(p.id)} className="btn-primary !py-1 !px-3 text-xs justify-center"><Check className="w-3.5 h-3.5" /> Aprobar</button>
                           <button onClick={() => rechazar(p.id)} className="btn-secondary !py-1 !px-3 text-xs justify-center text-red-400"><XIcon className="w-3.5 h-3.5" /> Rechazar</button>
                         </div>
-                      ) : <span className="text-cv-muted text-xs">Atendido</span>}
+                      ) : (
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            onClick={() => editar(p)}
+                            className="p-1.5 rounded-lg text-cv-accent hover:bg-cv-border/30"
+                            title="Editar carga"
+                          >
+                            <Pencil className="w-4 h-4" />
+                          </button>
+                          <span className="text-cv-muted text-xs">Atendido</span>
+                        </div>
+                      )}
                     </td>
                   )}
                 </tr>
@@ -221,10 +257,12 @@ export default function Historia() {
         <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
           <div className="card max-w-md w-full animate-slide-in max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between mb-5">
-              <h3 className="text-cv-text font-semibold capitalize">Nueva Solicitud de {tab}</h3>
+              <h3 className="text-cv-text font-semibold capitalize">
+                {modo === 'editar' ? `Editar carga de combustible #${editId}` : `Nueva Solicitud de ${tab}`}
+              </h3>
               <button onClick={() => setModal(false)} className="text-cv-muted hover:text-cv-text"><XIcon className="w-5 h-5" /></button>
             </div>
-            <form onSubmit={saveSolicitud} className="space-y-4">
+            <form onSubmit={guardar} className="space-y-4">
               <div>
                 <label className="block text-cv-muted text-sm mb-1">Vehículo *</label>
                 <select className="select" value={form.vehiculo_id}
@@ -283,7 +321,7 @@ export default function Historia() {
               <div className="flex gap-3 pt-2">
                 <button type="button" onClick={() => setModal(false)} className="btn-secondary flex-1 justify-center">Cancelar</button>
                 <button type="submit" disabled={saving} className="btn-primary flex-1 justify-center">
-                  {saving ? 'Enviando...' : 'Enviar Solicitud'}
+                  {saving ? 'Guardando...' : modo === 'editar' ? <><Save className="w-4 h-4" /> Guardar Cambios</> : 'Enviar Solicitud'}
                 </button>
               </div>
             </form>

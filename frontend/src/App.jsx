@@ -13,6 +13,7 @@ import Reportes from './pages/Reportes';
 import Usuarios from './pages/Usuarios';
 import Configuracion from './pages/Configuracion';
 import Anomalias from './pages/Anomalias';
+import Alertas from './pages/Alertas';
 import Historia from './pages/Historia';
 
 function PrivateRoute({ children }) {
@@ -48,6 +49,7 @@ function AppRoutes() {
         <Route path="vehiculos/:id" element={<VehiculoDetalle />} />
         <Route path="historia" element={<Historia />} />
         <Route path="anomalias" element={<Anomalias />} />
+        <Route path="alertas" element={<AdminRoute><Alertas /></AdminRoute>} />
         <Route path="movimiento" element={<AdminRoute><Movimiento /></AdminRoute>} />
         <Route path="reportes" element={<AdminRoute><Reportes /></AdminRoute>} />
         <Route path="usuarios" element={<AdminRoute><Usuarios /></AdminRoute>} />

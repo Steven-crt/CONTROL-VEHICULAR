@@ -23,6 +23,10 @@ const CAMPOS_MANTENIMIENTO = [
   { key: 'intervalo_mant_km', label: 'Intervalo Mantenimiento (km)', type: 'number', placeholder: '5000' },
   { key: 'intervalo_mant_dias', label: 'Intervalo Mantenimiento (días)', type: 'number', placeholder: '90' },
   { key: 'alerta_combustible', label: 'Alerta Combustible (kmrestantes)', type: 'number', placeholder: '50' },
+  { key: 'alerta_bajo_rendimiento', label: 'Alerta rendimiento bajo (km/l)', type: 'number', placeholder: '8' },
+  { key: 'alerta_sin_carga', label: 'Alerta sin carga (días)', type: 'number', placeholder: '30' },
+  { key: 'alerta_gasto_elevado', label: 'Alerta costo promedio por carga', type: 'number', placeholder: '50' },
+  { key: 'alerta_gasto_mensual', label: 'Alerta gasto mensual de combustible', type: 'number', placeholder: '1000' },
 ];
 
 const CAMPOS_SEGURIDAD = [
