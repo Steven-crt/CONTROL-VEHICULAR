@@ -6,7 +6,6 @@ import { ClipboardList, Plus, Pencil, Trash2, Save, X as XIcon } from 'lucide-re
 import { useAuth } from '../contexts/AuthContext';
 
 const hoy = () => new Date().toISOString().slice(0, 10);
-
 const fmtFecha = (f) => {
   if (!f) return '—';
   const d = new Date(f);

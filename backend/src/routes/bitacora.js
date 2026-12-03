@@ -44,12 +44,15 @@ async function actualizarKmVehiculo(vehiculo_id, km) {
 // GET /api/bitacora/conductores - Nombres para el selector (existentes + usuarios)
 router.get('/conductores', auth(), async (req, res) => {
   try {
+    // Las columnas pueden tener colaciones distintas (utf8mb4_0900_* vs
+    // utf8mb4_general_ci segun la tabla/version) y un UNION entre colaciones
+    // distintas falla con "Illegal mix of collations". Se casan a utf8mb4.
     const [rows] = await db.query(`
-      SELECT DISTINCT conductor FROM bitacora WHERE conductor IS NOT NULL AND conductor <> ''
+      SELECT DISTINCT CONVERT(conductor USING utf8mb4) AS conductor FROM bitacora WHERE conductor IS NOT NULL AND conductor <> ''
       UNION
-      SELECT DISTINCT conductor FROM solicitudes_combustible WHERE conductor IS NOT NULL AND conductor <> ''
+      SELECT DISTINCT CONVERT(conductor USING utf8mb4) FROM solicitudes_combustible WHERE conductor IS NOT NULL AND conductor <> ''
       UNION
-      SELECT DISTINCT nombre FROM usuarios WHERE nombre IS NOT NULL AND nombre <> ''
+      SELECT DISTINCT CONVERT(nombre USING utf8mb4) FROM usuarios WHERE nombre IS NOT NULL AND nombre <> ''
       ORDER BY conductor
     `);
     res.json(rows.map(r => r.conductor));

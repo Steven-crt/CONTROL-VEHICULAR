@@ -180,7 +180,12 @@ async function addColumn(conn, table, column, definition, after) {
     console.log('+ vehiculos sin tipo pasan a Camioneta');
 
     // ---- 3) ubicaciones.usuario_id ---------------------------------------
-    await addColumn(conn, 'ubicaciones', 'usuario_id', 'INT NULL', 'vehiculo_id');
+    // La tabla ubicaciones puede no existir en bases nuevas/minimales: se omite.
+    if (await tableExists(conn, 'ubicaciones')) {
+      await addColumn(conn, 'ubicaciones', 'usuario_id', 'INT NULL', 'vehiculo_id');
+    } else {
+      console.log('= tabla ubicaciones no existe: se omite la columna usuario_id');
+    }
 
     // ---- 4) Columnas nuevas en tablas de gestión ---------------------------
     if (!(await columnExists(conn, 'solicitudes_combustible', 'tipo_combustible'))) {
