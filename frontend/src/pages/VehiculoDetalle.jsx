@@ -5,7 +5,7 @@ import { useAuth } from '../contexts/AuthContext';
 import {
   Car, Fuel, Wrench, ArrowLeft, Gauge, MapPin, DollarSign,
   AlertCircle, Download, Filter, BarChart3, CalendarDays,
-  Pencil, Trash2, X, Check, ShieldCheck, Save
+  Pencil, Trash2, X, Check, ShieldCheck, Save, Plus
 } from 'lucide-react';
 import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, AreaChart, Area, Legend
