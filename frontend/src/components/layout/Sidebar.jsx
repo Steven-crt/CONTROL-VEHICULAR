@@ -5,6 +5,7 @@ import {
   ClipboardList, AlertTriangle
 } from 'lucide-react';
 import { useConfig } from '../../contexts/ConfigContext';
+import logoPredeterminado from '../../assets/logo.png';
 
 const navItems = [
   { to: '/dashboard', icon: LayoutDashboard, label: 'Dashboard', roles: ['admin'] },
@@ -39,11 +40,7 @@ export default function Sidebar({ isOpen, setIsOpen }) {
       <div className="p-5 border-b border-cv-border">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 bg-cv-accent rounded-xl flex flex-shrink-0 items-center justify-center shadow-lg overflow-hidden">
-            {config?.logo_url ? (
-              <img src={config.logo_url} alt="Logo" className="w-full h-full object-cover" />
-            ) : (
-              <Car className="w-5 h-5 text-cv-dark" />
-            )}
+            <img src={config?.logo_url || logoPredeterminado} alt="Logo" className="w-full h-full object-contain p-1" />
           </div>
           <div className="min-w-0">
             <h1 className="text-cv-text font-bold text-lg leading-tight truncate" title={config?.nombre_negocio || 'Control Vehicular'}>{config?.nombre_negocio || 'Control Vehicular'}</h1>

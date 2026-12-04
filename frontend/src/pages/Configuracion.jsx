@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import api from '../api/axios';
 import toast from '../components/toastStore';
 import { Save, Settings, UploadCloud, Truck, Shield, Fuel, Wrench } from 'lucide-react';
+import logoPredeterminado from '../assets/logo.png';
 
 const CAMPOS_NEGOCIO                                                                                                                                                                                                                                                                                                                                                                                 = [
   { key: 'nombre_negocio', label: 'Nombre de la Empresa', type: 'text', placeholder: 'Control Vehicular' },
@@ -74,20 +75,27 @@ function Seccion({ icon, titulo, subtitulo, campos, config, setConfig, loading, 
         {campos.map(campo => (
           <CampoForm key={campo.key} campo={campo} config={config} setConfig={setConfig}>
             {campo.key === 'logo_url' && (
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  className="input flex-1"
-                  placeholder={campo.placeholder}
-                  value={config[campo.key] || ''}
-                  onChange={e => setConfig({ ...config, [campo.key]: e.target.value })}
+              <>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    className="input flex-1"
+                    placeholder={campo.placeholder}
+                    value={config[campo.key] || ''}
+                    onChange={e => setConfig({ ...config, [campo.key]: e.target.value })}
+                  />
+                  <label className={`btn-secondary cursor-pointer flex items-center justify-center whitespace-nowrap min-w-[140px] ${loading ? 'opacity-50 pointer-events-none' : ''}`}>
+                    <UploadCloud className="w-4 h-4 mr-2" />
+                    Subir Logo
+                    <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="hidden" onChange={handleFileUpload} disabled={loading} />
+                  </label>
+                </div>
+                <img
+                  src={config[campo.key] || logoPredeterminado}
+                  alt="Vista previa del logo"
+                  className="mt-3 h-16 w-16 rounded-lg bg-cv-sidebar p-1 object-contain"
                 />
-                <label className={`btn-secondary cursor-pointer flex items-center justify-center whitespace-nowrap min-w-[140px] ${loading ? 'opacity-50 pointer-events-none' : ''}`}>
-                  <UploadCloud className="w-4 h-4 mr-2" />
-                  Subir Logo
-                  <input type="file" accept="image/*" className="hidden" onChange={handleFileUpload} disabled={loading} />
-                </label>
-              </div>
+              </>
             )}
           </CampoForm>
         ))}

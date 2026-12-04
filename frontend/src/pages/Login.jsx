@@ -3,7 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import toast from '../components/toastStore';
 import { useConfig } from '../contexts/ConfigContext';
-import { Car, Eye, EyeOff } from 'lucide-react';
+import { Eye, EyeOff } from 'lucide-react';
+import logoPredeterminado from '../assets/logo.png';
 import Loader from '../components/Loader';
 import './Login.css';
 
@@ -294,7 +295,7 @@ export default function Login() {
                       {config?.logo_url && isSafeImageUrl(config.logo_url) ? (
                         <img src={config.logo_url} alt="Logo" className="logo-img" onError={(e) => { e.target.style.display = 'none'; }} />
                       ) : (
-                        <Car className="logo-icon" />
+                        <img src={logoPredeterminado} alt="Logo" className="logo-img" />
                       )}
                     </div>
                     <div className="title">Verificación en dos pasos</div>
@@ -339,7 +340,7 @@ export default function Login() {
                   {config?.logo_url && isSafeImageUrl(config.logo_url) ? (
                     <img src={config.logo_url} alt="Logo" className="logo-img" onError={(e) => { e.target.style.display = 'none'; }} />
                   ) : (
-                    <Car className="logo-icon" />
+                    <img src={logoPredeterminado} alt="Logo" className="logo-img" />
                   )}
                 </div>
                 <div className="title">{config?.nombre_negocio || 'Control Vehicular'}</div>
