@@ -61,7 +61,9 @@ export default function Anomalias() {
       if (form.foto) {
         const fd = new FormData();
         fd.append('foto', form.foto);
-        const up = await api.post('/upload/anomalia', fd);
+        const up = await api.post('/upload/anomalia', fd, {
+          headers: { 'Content-Type': 'multipart/form-data' }
+        });
         foto_url = up.data.url;
       }
       await api.post('/anomalias', {
